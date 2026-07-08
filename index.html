@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UCO Bank Home Loan Dashboard & Prepayment Calculator</title>
+  <meta name="description" content="A beautiful and interactive financial visualization dashboard to track outstanding balance, interest savings, and payoff schedule for a UCO Bank home loan with prepayment planning.">
+  
+  <!-- Premium Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css?v=version3">
+  
+  <!-- Local Chart.js library -->
+  <script src="chart.js"></script>
+  
+  <!-- Local Lucide Icons library -->
+  <script src="lucide.min.js"></script>
+</head>
+<body>
+  <!-- JavaScript Error Logger Banner -->
+  <div id="error-banner" style="display: none; background: #ef4444; color: white; padding: 1rem; font-family: monospace; font-size: 0.875rem; border-radius: 8px; margin: 1.5rem auto 0 auto; max-width: 1400px; width: calc(100% - 3rem); border: 1px solid #f43f5e; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); white-space: pre-wrap; z-index: 9999;"></div>
+  <script>
+    window.addEventListener('error', function(e) {
+      const banner = document.getElementById('error-banner');
+      if (banner) {
+        banner.style.display = 'block';
+        banner.innerHTML = '<strong>JavaScript Error:</strong> ' + e.message + '<br><em>Source:</em> ' + e.filename + ':' + e.lineno + ':' + e.colno + '<br><em>Stack:</em> ' + (e.error && e.error.stack ? e.error.stack : 'N/A');
+      }
+    });
+  </script>
+
+  <div class="container">
+    <!-- Header Section -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">
+          <i data-lucide="line-chart"></i>
+        </div>
+        <div class="brand-title">
+          <h1>UCO Bank Home Loan Dashboard</h1>
+          <p>Interactive Financial Dashboard & Prepayment Simulator</p>
+        </div>
+      </div>
+      
+      <!-- Top level Metadata Summary -->
+      <div class="loan-meta-pills">
+        <div class="meta-pill" id="pill-acc">
+          <i data-lucide="hash" class="text-primary"></i>
+          <span>A/C No:</span> <strong id="loan-acc-no">Loading...</strong>
+        </div>
+        <div class="meta-pill" id="pill-amt">
+          <i data-lucide="wallet" class="text-success"></i>
+          <span>Sanctioned:</span> <strong id="loan-sanctioned">Loading...</strong>
+        </div>
+        <div class="meta-pill" id="pill-rate">
+          <i data-lucide="percent" class="text-warning"></i>
+          <span>Rate:</span> <strong id="loan-interest-rate">Loading...</strong>
+        </div>
+        <div class="meta-pill" id="pill-term">
+          <i data-lucide="calendar" class="text-info"></i>
+          <span>Tenure:</span> <strong id="loan-tenure">Loading...</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPI Summary Grid -->
+    <section class="kpi-container" id="loan-kpis">
+      <!-- Original Total Interest -->
+      <div class="glass-card kpi-card" id="kpi-original-interest">
+        <div class="kpi-label">
+          <i data-lucide="landmark"></i>
+          <span>Original Interest</span>
+        </div>
+        <div class="kpi-value" id="original-total-interest">₹0</div>
+        <div class="kpi-subtext">
+          <span>Scheduled Term Interest</span>
+        </div>
+      </div>
+
+      <!-- Proposed Total Interest -->
+      <div class="glass-card kpi-card total-interest-proposed" id="kpi-proposed-interest">
+        <div class="kpi-label">
+          <i data-lucide="trending-down"></i>
+          <span>New Interest</span>
+        </div>
+        <div class="kpi-value" id="proposed-total-interest">₹0</div>
+        <div class="kpi-subtext">
+          <span>With Simulator Prepayments</span>
+        </div>
+      </div>
+
+      <!-- Total Interest Saved -->
+      <div class="glass-card kpi-card interest-saved" id="kpi-interest-saved">
+        <div class="kpi-label">
+          <i data-lucide="piggy-bank"></i>
+          <span>Total Interest Saved</span>
+        </div>
+        <div class="kpi-value text-success" id="interest-saved">₹0</div>
+        <div class="kpi-subtext">
+          <span id="interest-saved-percent" class="input-val-badge success">0% Saved</span>
+        </div>
+      </div>
+
+      <!-- Payoff Date & Time Saved -->
+      <div class="glass-card kpi-card time-saved" id="kpi-time-saved">
+        <div class="kpi-label">
+          <i data-lucide="clock"></i>
+          <span>Payoff Time Saved</span>
+        </div>
+        <div class="kpi-value text-primary" id="time-saved">0 Months</div>
+        <div class="kpi-subtext">
+          <span>New Payoff: <strong id="proposed-payoff-date" class="text-main">—</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Grid Layout -->
+    <main class="dashboard-grid">
+      <!-- Left Column: Controls and Inputs -->
+      <aside class="control-sidebar">
+        <!-- Interactive Prepayments Card -->
+        <div class="glass-card">
+          <div class="card-title">
+            <i data-lucide="sliders"></i>
+            <h2>Simulate Prepayments</h2>
+          </div>
+
+          <!-- Extra Monthly Top-Up -->
+          <div class="input-group">
+            <div class="input-label-container">
+              <label for="extra-monthly-slider" class="input-label">Extra Monthly Payment (EMI Top-up)</label>
+              <span class="input-val-badge" id="extra-monthly-val">₹0</span>
+            </div>
+            <input type="range" id="extra-monthly-slider" min="0" max="100000" step="1000" value="0">
+            <div class="kpi-subtext">
+              <span>₹0</span>
+              <span>₹1,00,000</span>
+            </div>
+          </div>
+
+          <!-- Annual Lump Sum Prepayment -->
+          <div class="input-group">
+            <div class="input-label-container">
+              <label for="annual-amount-slider" class="input-label">Annual Prepayment (Lump sum)</label>
+              <span class="input-val-badge" id="annual-amount-val">₹0</span>
+            </div>
+            <input type="range" id="annual-amount-slider" min="0" max="500000" step="5000" value="0">
+            <div class="kpi-subtext">
+              <span>₹0</span>
+              <span>₹5,00,000</span>
+            </div>
+          </div>
+
+          <!-- Annual Prepayment Months Selectors -->
+          <div class="input-group">
+            <label class="input-label" style="display: block; margin-bottom: 0.5rem;">Prepayment Timing (Months of Year)</label>
+            <div class="input-row">
+              <div>
+                <span class="kpi-subtext" style="margin-bottom: 0.25rem; display: block;">1st Month</span>
+                <select id="annual-month1" class="text-input-field" aria-label="First annual prepayment month">
+                  <!-- Javascript populated -->
+                </select>
+              </div>
+              <div>
+                <span class="kpi-subtext" style="margin-bottom: 0.25rem; display: block;">2nd Month (Optional)</span>
+                <select id="annual-month2" class="text-input-field" aria-label="Second annual prepayment month">
+                  <!-- Javascript populated -->
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- One-time Lump-sum Prepayment -->
+          <div class="input-group" style="margin-bottom: 0;">
+            <label class="input-label" style="display: block; margin-bottom: 0.5rem;">One-Time Custom Prepayment</label>
+            <div class="input-row">
+              <div>
+                <span class="kpi-subtext" style="margin-bottom: 0.25rem; display: block;">Amount (₹)</span>
+                <input type="number" id="onetime-amount" class="text-input-field" placeholder="e.g. 100000" min="0" aria-label="One-time prepayment amount">
+              </div>
+              <div>
+                <span class="kpi-subtext" style="margin-bottom: 0.25rem; display: block;">At Installment #</span>
+                <input type="number" id="onetime-month" class="text-input-field" placeholder="Month # (1-358)" min="1" max="358" value="12" aria-label="One-time prepayment installment index">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Financial Info & Loan Details Card -->
+        <div class="glass-card">
+          <div class="card-title">
+            <i data-lucide="info"></i>
+            <h2>Loan Summary Details</h2>
+          </div>
+          <div class="kpi-subtext" style="display: flex; flex-direction: column; gap: 0.50rem; margin-top: 0;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-card); padding-bottom: 0.5rem;">
+              <span>Base EMI Amount:</span>
+              <strong class="text-main">₹19,159</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-card); padding-bottom: 0.5rem;">
+              <span>Pre-EMI Moratorium Interest:</span>
+              <strong class="text-main">₹28,745</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-card); padding-bottom: 0.5rem;">
+              <span>Processing Fees & charges:</span>
+              <strong class="text-main">₹1,062</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-card); padding-bottom: 0.5rem;">
+              <span>Interest Rate Type:</span>
+              <strong class="text-main">Floating (UCO Float Rate)</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-card); padding-bottom: 0.5rem;">
+              <span>Original Term Total Outflow:</span>
+              <strong class="text-warning">₹68,87,595</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding-bottom: 0;">
+              <span>Proposed Term Total Outflow:</span>
+              <strong class="text-success" id="proposed-total-payments">₹68,87,595</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: Visualizations & Table -->
+      <div class="main-content">
+        <!-- Visualizations / Charts Panel -->
+        <section class="glass-card chart-section" id="visualization-tabs">
+          <div class="chart-header">
+            <div class="card-title" style="margin-bottom: 0;">
+              <i data-lucide="pie-chart"></i>
+              <h2>Visualizations</h2>
+            </div>
+            <!-- Chart Tabs -->
+            <div class="tabs-container" id="chart-tabs" role="tablist">
+              <button class="tab-btn active" data-tab="tab-line-chart" role="tab" aria-selected="true" aria-controls="tab-line-chart">
+                <i data-lucide="trending-up"></i> Balance Path
+              </button>
+              <button class="tab-btn" data-tab="tab-pie-chart" role="tab" aria-selected="false" aria-controls="tab-pie-chart">
+                <i data-lucide="donut"></i> Cost Breakdown
+              </button>
+              <button class="tab-btn" data-tab="tab-bar-chart" role="tab" aria-selected="false" aria-controls="tab-bar-chart">
+                <i data-lucide="bar-chart-3"></i> Annual Payments
+              </button>
+            </div>
+          </div>
+
+          <!-- Line Chart Content -->
+          <div class="chart-tab-content active" id="tab-line-chart" role="tabpanel">
+            <div class="chart-wrapper">
+              <canvas id="lineChart" aria-label="Line chart comparing original and proposed outstanding principal over time"></canvas>
+            </div>
+          </div>
+
+          <!-- Pie/Doughnut Chart Content -->
+          <div class="chart-tab-content" id="tab-pie-chart" role="tabpanel">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; height: 320px;">
+              <div class="chart-wrapper">
+                <canvas id="originalPieChart" aria-label="Original cost breakdown doughnut chart"></canvas>
+              </div>
+              <div class="chart-wrapper">
+                <canvas id="proposedPieChart" aria-label="Proposed cost breakdown doughnut chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bar Chart Content -->
+          <div class="chart-tab-content" id="tab-bar-chart" role="tabpanel">
+            <div class="chart-wrapper">
+              <canvas id="barChart" aria-label="Bar chart showing annual breakdown of interest vs principal payments"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- Detailed Amortization Table -->
+        <section class="glass-card table-section" id="amortization-schedule">
+          <div class="table-header-controls">
+            <div class="card-title" style="margin-bottom: 0;">
+              <i data-lucide="table"></i>
+              <h2>Amortization Schedule</h2>
+            </div>
+            
+            <!-- Search field -->
+            <div class="table-search-box">
+              <i data-lucide="search"></i>
+              <input type="text" id="table-search" class="text-input-field" placeholder="Search Month or Year..." aria-label="Search amortization schedule">
+            </div>
+          </div>
+
+          <!-- Table Container -->
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Payment Date</th>
+                  <th>Opening Principal</th>
+                  <th>Principal Component</th>
+                  <th>Interest Component</th>
+                  <th>Prepayment</th>
+                  <th>Closing Balance</th>
+                </tr>
+              </thead>
+              <tbody id="amortization-table-body">
+                <!-- Javascript populated -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination UI -->
+          <div class="pagination-container">
+            <span id="page-indicator">Page 1 of 18</span>
+            <div class="pagination-buttons">
+              <button class="btn-pagination" id="btn-prev" aria-label="Previous page">
+                <i data-lucide="chevron-left" style="width: 1rem; height: 1rem; vertical-align: middle;"></i> Prev
+              </button>
+              <button class="btn-pagination" id="btn-next" aria-label="Next page">
+                Next <i data-lucide="chevron-right" style="width: 1rem; height: 1rem; vertical-align: middle;"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Additional Financial Analysis Info Card -->
+    <section class="glass-card about-section" id="financial-insights" style="margin-top: 1.5rem;">
+      <div class="card-title">
+        <i data-lucide="lightbulb" style="color: var(--color-warning);"></i>
+        <h2>Smart Prepayment Insights</h2>
+      </div>
+      <div class="about-grid">
+        <div class="about-item">
+          <div class="about-icon">
+            <i data-lucide="zap" style="color: var(--color-primary);"></i>
+          </div>
+          <div>
+            <h3>The Power of Compounding Interest</h3>
+            <p>Home loans in India compound monthly. Because prepayments go 100% towards reducing the outstanding principal, they instantly reduce the interest calculated for all subsequent months. Even a modest monthly top-up can save lakhs in interest and cut several years off your tenure.</p>
+          </div>
+        </div>
+        <div class="about-item">
+          <div class="about-icon">
+            <i data-lucide="trending-up" style="color: var(--color-success);"></i>
+          </div>
+          <div>
+            <h3>Monthly top-up vs. Annual lumpsum</h3>
+            <p>Paying a small extra amount monthly is mathematically more efficient than waiting to pay a larger lumpsum at the end of the year, as it reduces your outstanding principal sooner. Use the sliders to compare if adding ₹5,000 monthly saves more than a ₹60,000 annual lump sum!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Embedded Data first, then Application Logic -->
+  <script src="loan_data_embedded.js"></script>
+  <script src="app.js?v=version3"></script>
+</body>
+</html>
